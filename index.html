@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>ToyTalk Dev Update</title>
+</head>
+<body>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Same tokens, fonts and navigation as the Qwen and Kokoro voice deck, so the two read as one family.
+   Each diagram is a step-through: Back / Play / Next, one caption per step, and every step as text below. */
+:root {
+  --bg: #fbfcfc; --panel: #ffffff; --fg: #1c2629; --muted: #5a6a6e; --line: #d6dfe0;
+  --accent: #0f6b6b; --mark: #a8521b; --ok: #2f7d4f; --bad: #b8452f; --warn: #b5850f; --bg2: #f1f5f5;
+  --lit: #fff4c9; --lit-line: #c79a12; --soft: #d5ecea;
+  --body: "Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --display: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121819; --panel: #182123; --fg: #e2eaea; --muted: #9db0b2; --line: #2b3a3d;
+  --accent: #6cc4c0; --mark: #f0a46d; --ok: #7fcf9c; --bad: #ec8b74; --warn: #e0c15a; --bg2: #1b2527;
+  --lit: #3b3415; --lit-line: #e0c15a; --soft: #1f3b3a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121819; --panel: #182123; --fg: #e2eaea; --muted: #9db0b2; --line: #2b3a3d;
+  --accent: #6cc4c0; --mark: #f0a46d; --ok: #7fcf9c; --bad: #ec8b74; --warn: #e0c15a; --bg2: #1b2527;
+  --lit: #3b3415; --lit-line: #e0c15a; --soft: #1f3b3a; color-scheme: dark }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.55 var(--body); }
+#deck > section { display: none; max-width: 1180px; margin: 0 auto; padding-block: 28px 120px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+#deck > section.cur { display: block; animation: rise .35s ease-out; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.eyebrow { font: 600 .76em var(--mono); color: var(--mark); letter-spacing: .06em; text-transform: uppercase; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.kind { font: 600 .9em var(--mono); padding: 1px 7px; border-radius: 4px; border: 1px solid; }
+.kind.measured { color: var(--ok); } .kind.proposed { color: var(--mark); } .kind.found { color: var(--accent); } .kind.open { color: var(--warn); }
+h1 { font: 700 2.6em/1.12 var(--display); margin: 10px 0 14px; text-wrap: balance; max-width: 900px; }
+h2 { font: 700 1.9em/1.2 var(--display); margin: 6px 0 10px; text-wrap: balance; }
+h3 { font: 700 1.1em var(--display); margin: 0 0 6px; }
+.lead { font-size: 1.18em; max-width: 820px; color: var(--muted); margin: 0 0 18px; }
+p { max-width: 75ch; }
+code { font: .86em var(--mono); overflow-wrap: anywhere; }
+a { color: var(--accent); }
+.note { font-size: .88em; color: var(--muted); max-width: 900px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 0 0 18px; }
+.tiles > div { min-width: 0; border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; background: var(--panel); }
+.tiles h4 { margin: 0; font: 600 .72em var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.tiles .big { font: 700 2em/1.15 var(--display); margin: 4px 0; font-variant-numeric: tabular-nums; }
+.tiles p { margin: 0; font-size: .93em; }
+.big.ok { color: var(--ok); } .big.warn { color: var(--warn); } .big.bad { color: var(--bad); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 860px) { .split { grid-template-columns: minmax(0, 1fr); } }
+.btn { font: 600 .9em var(--body); color: var(--accent); background: var(--panel); border: 1px solid var(--accent);
+  border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.btn.solid { background: var(--accent); color: var(--bg); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.count { font: .88em var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+ul.plain { padding-left: 1.2em; margin: 0 0 14px; max-width: 80ch; } ul.plain li { margin: 5px 0; }
+.qs { display: grid; gap: 10px; margin: 0 0 14px; padding: 0; list-style: none; }
+.qs li { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: var(--panel); }
+.qs b.id { font: 600 .9em var(--mono); color: var(--accent); margin-right: 6px; }
+.qs .prop { display: block; font-size: .92em; color: var(--muted); margin-top: 4px; }
+.qs .prop b { color: var(--mark); font-weight: 600; }
+ol.steps { margin: 0 0 14px; padding-left: 1.4em; max-width: 80ch; } ol.steps li { margin: 6px 0; }
+.tbl-wrap { overflow-x: auto; margin: 8px 0 14px; }
+table { border-collapse: collapse; width: 100%; font-size: .88em; min-width: 620px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 .82em var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+td.n { font-family: var(--mono); font-size: .92em; white-space: nowrap; }
+
+/* Step-through diagrams */
+.anim { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 10px 12px 12px; margin: 0 0 14px; }
+.fig { overflow-x: auto; }
+.fig svg { display: block; width: max(100%, 640px); height: auto; }
+.actl { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+.cap { margin: 8px 0 0; font-size: 1.02em; min-height: 3.2em; max-width: 90ch; }
+.anim details { margin-top: 6px; } .anim summary { cursor: pointer; color: var(--accent); font-size: .88em; }
+.anim ol.caps { margin: 6px 0 0; padding-left: 1.4em; font-size: .9em; color: var(--muted); } .anim ol.caps li.now { color: var(--fg); font-weight: 600; }
+
+.dg text { font: 13px var(--body); fill: var(--fg); }
+.dg .sm { font: 11px var(--mono); fill: var(--muted); }
+.dg .b { font-weight: 700; }
+.dg .box { fill: var(--panel); stroke: var(--line); stroke-width: 1.5; }
+.dg .frame { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-dasharray: 6 5; }
+.dg .ln { stroke: var(--muted); stroke-width: 1.6; fill: none; }
+.dg .ar { fill: var(--muted); }
+.dg .grid { stroke: var(--line); }
+.dg .okt { fill: var(--ok); font-weight: 600; } .dg .badt { fill: var(--bad); font-weight: 600; } .dg .warnt { fill: var(--warn); font-weight: 600; }
+.dg .pill { fill: var(--panel); stroke-width: 1.5; }
+.dg .pill.ok { stroke: var(--ok); } .dg .pill.open { stroke: var(--warn); } .dg .pill.local { stroke: var(--muted); stroke-dasharray: 4 3; }
+.dg .fill-ac { fill: var(--accent); } .dg .fill-soft { fill: var(--soft); } .dg .fill-bg2 { fill: var(--bg2); stroke: var(--line); stroke-dasharray: 4 3; }
+.dg .on-ac { fill: var(--bg); font-weight: 600; }
+.dg g, .dg rect, .dg text, .dg path, .dg line, .dg circle { transition: opacity .45s, transform .7s ease, fill .3s, stroke .3s; }
+.dg .off { opacity: 0; }
+.dg .dim { opacity: .2; }
+.dg .hi .box { stroke: var(--accent); stroke-width: 2.5; fill: var(--soft); }
+.dg .hi .frame { stroke: var(--accent); }
+.dg .done .box { stroke: var(--ok); }
+.dg .chip rect { fill: var(--panel); stroke: var(--line); stroke-width: 1.2; }
+.dg .chip.got rect { fill: var(--ok); stroke: var(--ok); } .dg .chip.got text { fill: var(--bg); }
+.dg .late { transform: translateX(34px); }
+.dg .tun { fill: var(--bg2); stroke: var(--line); stroke-width: 1.5; }
+.dg .tunnel { stroke: var(--soft); stroke-width: 10; stroke-linecap: round; }
+.dg .hi .tunnel, .dg .tunnel.hi { stroke: var(--accent); opacity: .45; }
+
+/* The VPN slide's packets loop while their step is shown. */
+@keyframes pass-s { from { transform: translateX(0); } to { transform: translateX(586px); } }
+@keyframes pass-b { from { transform: translateX(0); } to { transform: translateX(510px); } }
+@keyframes drop-b { 0% { transform: translateX(0); opacity: 1; } 45% { transform: translateX(255px); opacity: 1; }
+  75% { transform: translate(275px, 70px); opacity: 0; } 100% { transform: translate(275px, 70px); opacity: 0; } }
+.anim[data-step="0"] .pkt-s { animation: pass-s 2.2s linear infinite; }
+.anim[data-step="1"] .pkt-b { animation: drop-b 2.6s ease-in infinite; }
+.anim[data-step="2"] .pkt-b { animation: pass-b 2.4s linear infinite; }
+
+.pnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 6; display: flex; gap: 10px; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--bg) 92%, transparent); border-top: 1px solid var(--line); backdrop-filter: blur(6px);
+  padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.pnav .count { min-width: 5.5em; text-align: center; }
+.pnav .btn { white-space: nowrap; }
+@media (max-width: 480px) { .pnav { gap: 6px; } .pnav select { max-width: 38vw; } }
+.pnav select { font: inherit; font-size: .88em; color: var(--fg); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; max-width: 46vw; }
+@media (prefers-reduced-motion: reduce) {
+  #deck > section.cur { animation: none; }
+  .dg g, .dg rect, .dg text, .dg path, .dg line, .dg circle { transition: none; }
+  .anim[data-step] .pkt-s, .anim[data-step] .pkt-b { animation: none; }
+}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" style="fill: var(--muted)"/>
+    </marker>
+  </defs>
+</svg>
+
+<main id="deck">
+
+<!-- 1 -->
+<section id="start" data-title="Overview">
+  <div class="eyebrow"><span class="lbl" data-copy="start.01">ToyTalk · development update</span></div>
+  <h1 data-copy="start.02">ToyTalk: dev into main, the Answer Lab issue and Qwen on Hazel</h1>
+  <p class="lead" data-copy="start.03">I checked and answered the PR reviews for merging dev into main, traced the Answer Lab issue in the code, and worked on moving the toy's Qwen voice onto Hazel, NC State's GPU cluster. Use Back, Play and Next.</p>
+  <div class="tiles">
+    <div><h4 data-copy="start.04">PRs merged</h4><p class="big ok" data-copy="start.05">3</p><p data-copy="start.06">#76 (lint), #78 (system tests) and #83 (a flaky voice test).</p></div>
+    <div><h4 data-copy="start.07">Planted bugs caught</h4><p class="big ok" data-copy="start.08">15 of 15</p><p data-copy="start.09">Each test had to fail on the bug it's meant to catch.</p></div>
+    <div><h4 data-copy="start.10">#79, full suite</h4><p class="big ok" data-copy="start.11">63 passed</p><p data-copy="start.12">2 skipped without a voice server. Changed-line coverage was 99%.</p></div>
+    <div><h4 data-copy="start.13">Hazel scripts, offline</h4><p class="big warn" data-copy="start.14">36 of 36</p><p data-copy="start.15">Passed on a fake cluster. The first Hazel run needs an account.</p></div>
+  </div>
+  <p class="note" data-copy="start.16">Use the bottom arrows or the ← and → keys. "Measured" means numbers from a real run. "Proposed" means nobody has agreed yet.</p>
+</section>
+
+<!-- 2 -->
+<section id="map" data-title="The PRs and branches">
+  <div class="eyebrow"><span class="kind found" data-copy="map.01">overview</span></div>
+  <h2 data-copy="map.02">What's in dev, and what's still open</h2>
+  <p class="lead" data-copy="map.03">dev holds the team's work. main is what toytalk.org runs. The PRs below go into dev, then #77 brings dev into main.</p>
+  <div class="anim" data-steps="6">
+    <div class="fig"><svg class="dg" viewBox="0 0 900 340" role="img" aria-label="Pull requests flowing into dev, and dev into main through #77">
+      <g data-cls="dim:0">
+        <rect class="box" x="16" y="18" width="330" height="38" rx="8"/><text x="30" y="42" data-copy="map.04">#76 · dev passes lint against main</text>
+        <rect class="pill ok" x="356" y="25" width="90" height="24" rx="12"/><text class="sm okt" x="401" y="41" text-anchor="middle" data-copy="map.05">merged ✓</text>
+        <path class="ln" d="M452,37 C500,37 500,160 538,163" marker-end="url(#arr)"/>
+      </g>
+      <g data-cls="dim:0">
+        <rect class="box" x="16" y="70" width="330" height="38" rx="8"/><text x="30" y="94" data-copy="map.06">#78 · system tests for dev's features</text>
+        <rect class="pill ok" x="356" y="77" width="90" height="24" rx="12"/><text class="sm okt" x="401" y="93" text-anchor="middle" data-copy="map.07">merged ✓</text>
+        <path class="ln" d="M452,89 C500,89 500,164 538,165" marker-end="url(#arr)"/>
+      </g>
+      <g data-cls="dim:-1">
+        <rect class="box" x="16" y="122" width="330" height="38" rx="8"/><text x="30" y="146" data-copy="map.08">#83 · fixed a flaky voice test</text>
+        <rect class="pill ok" x="356" y="129" width="90" height="24" rx="12"/><text class="sm okt" x="401" y="145" text-anchor="middle" data-copy="map.09">merged ✓</text>
+        <path class="ln" d="M452,141 C500,141 500,166 538,167" marker-end="url(#arr)"/>
+      </g>
+      <g data-cls="dim:-2">
+        <rect class="box" x="16" y="174" width="330" height="38" rx="8"/><text x="30" y="198" data-copy="map.10">#79–#81 · guardrail, Echo kits</text>
+        <rect class="pill open" x="356" y="181" width="90" height="24" rx="12"/><text class="sm warnt" x="401" y="197" text-anchor="middle" data-copy="map.11">open</text>
+        <path class="ln" d="M452,193 C500,193 500,170 538,169" marker-end="url(#arr)"/>
+      </g>
+      <g data-cls="dim:-3">
+        <rect class="box" x="16" y="226" width="330" height="38" rx="8"/><text x="30" y="250" data-copy="map.12">#84 · Answer Lab traits</text>
+        <rect class="pill open" x="356" y="233" width="90" height="24" rx="12"/><text class="sm warnt" x="401" y="249" text-anchor="middle" data-copy="map.13">open</text>
+        <path class="ln" d="M452,245 C500,245 500,172 538,171" marker-end="url(#arr)"/>
+      </g>
+      <g data-cls="dim:-3">
+        <rect class="box" x="16" y="278" width="330" height="38" rx="8" style="stroke-dasharray:5 4"/><text x="30" y="302" data-copy="map.14">Hazel branch · Qwen voice on Hazel</text>
+        <rect class="pill local" x="356" y="285" width="90" height="24" rx="12"/><text class="sm" x="401" y="301" text-anchor="middle" data-copy="map.15">not pushed</text>
+        <path class="ln" d="M452,297 C500,297 500,174 538,173" marker-end="url(#arr)" style="stroke-dasharray:5 4"/>
+      </g>
+      <g><rect class="box" x="540" y="137" width="120" height="60" rx="10"/><text class="b" x="600" y="164" text-anchor="middle" data-copy="map.16">dev</text><text class="sm" x="600" y="184" text-anchor="middle" data-copy="map.17">the team's work</text></g>
+      <g data-cls="hi:5"><rect class="box" x="760" y="137" width="120" height="60" rx="10"/><text class="b" x="820" y="164" text-anchor="middle" data-copy="map.18">main</text><text class="sm" x="820" y="184" text-anchor="middle" data-copy="map.19">runs the live site</text></g>
+      <g data-cls="dim:-4"><path class="ln" d="M662,167 H756" marker-end="url(#arr)"/><text class="sm warnt" x="710" y="156" text-anchor="middle" data-copy="map.20">#77 · open</text></g>
+    </svg></div>
+    <div class="actl"><button class="btn" data-a="prev" type="button">‹ Back</button><button class="btn solid" data-a="play" type="button">Play</button><button class="btn" data-a="next" type="button">Next ›</button><span class="count"></span></div>
+    <p class="cap" aria-live="polite"></p>
+    <details><summary data-copy="map.21">All steps as text</summary><ol class="caps">
+      <li data-copy="map.22">dev holds the team's work. main runs the live site. #77 brings dev into main.</li>
+      <li data-copy="map.23">Two of my PRs got dev ready for main. #76 made dev pass lint against main. #78 added system tests for every feature dev brings. Both merged.</li>
+      <li data-copy="map.24">#83 fixed a voice test that failed at random on GitHub's machines. Merged.</li>
+      <li data-copy="map.25">I ran the full suite on #79 and posted reviews on #79, #80 and #81. All three are open.</li>
+      <li data-copy="map.26">#84 was opened for Answer Lab. The Hazel scripts are committed on their own branch, not pushed.</li>
+      <li data-copy="map.27">#77, dev into main, is still open.</li>
+    </ol></details>
+  </div>
+</section>
+
+<!-- 3 -->
+<section id="reviews" data-title="#78's review">
+  <div class="eyebrow"><span class="kind found" data-copy="reviews.01">read from the code</span><span class="kind measured" data-copy="reviews.02">measured</span></div>
+  <h2 data-copy="reviews.03">What the review of #78 caught</h2>
+  <p class="lead" data-copy="reviews.04">#78 adds system test plans for every feature dev brings to main. The reviewer raised two blockers and five weak assertions. I checked each against the branch before making fixes.</p>
+  <div class="tiles">
+    <div><h4 data-copy="reviews.05">Findings that held up</h4><p class="big" data-copy="reviews.06">7 of 7</p><p data-copy="reviews.07">One was partly overstated. Account resets were already limited to test fixtures.</p></div>
+    <div><h4 data-copy="reviews.08">Blocking</h4><p class="big" data-copy="reviews.09">2</p><p data-copy="reviews.10">The seed guard and break runner. The runner had another bug the reviewer hinted at.</p></div>
+    <div><h4 data-copy="reviews.11">Suite after the fixes</h4><p class="big ok" data-copy="reviews.12">65 of 65</p><p data-copy="reviews.13">Lint and coverage pass in a fresh Linux container.</p></div>
+    <div><h4 data-copy="reviews.14">CI on the fix</h4><p class="big ok" data-copy="reviews.15">6 of 6</p><p data-copy="reviews.16">All checks passed. Replies posted in both threads, then merged.</p></div>
+  </div>
+  <ul class="plain">
+    <li data-copy="reviews.17"><b>Seed guard.</b> The tests create accounts, so they must refuse to run on a database with real ones. The guard now counts all accounts with a read-only query.</li>
+    <li data-copy="reviews.18"><b>Break runner.</b> Without a new report, the runner read an old one and could pass a break it never ran. It now reads fresh reports only and checks for each break's expected failure message.</li>
+    <li data-copy="reviews.19"><b>Assertions.</b> Tightened. The voice test now selects the second voice card, for example, so playing the default voice every time fails the test.</li>
+  </ul>
+</section>
+
+<!-- 4 -->
+<section id="breaks" data-title="Tests that can fail">
+  <div class="eyebrow"><span class="kind measured" data-copy="breaks.01">measured</span></div>
+  <h2 data-copy="breaks.02">How we know the tests catch bugs</h2>
+  <p class="lead" data-copy="breaks.03">A passing test alone doesn't tell you it can catch a bug. The break runner plants one known bug at a time in a copy of the app and checks that the matching test fails.</p>
+  <div class="anim" data-steps="4">
+    <div class="fig"><svg class="dg" viewBox="0 0 900 270" role="img" aria-label="The break runner plants a bug in a copy of the app and checks the matching test fails">
+      <g><rect class="box" x="30" y="30" width="270" height="140" rx="10"/><text class="b" x="46" y="56" data-copy="breaks.04">a copy of the app</text>
+        <rect x="50" y="76" width="200" height="8" rx="4" style="fill:var(--line)"/><rect x="50" y="96" width="160" height="8" rx="4" style="fill:var(--line)"/>
+        <rect x="50" y="116" width="150" height="8" rx="4" style="fill:var(--line)"/><rect x="50" y="136" width="140" height="8" rx="4" style="fill:var(--line)"/></g>
+      <g data-cls="off:0"><circle cx="232" cy="120" r="13" style="fill:var(--bad)"/><text x="232" y="125" text-anchor="middle" style="fill:var(--bg);font-weight:700">!</text><text class="sm badt" x="252" y="125" data-copy="breaks.05">bug</text></g>
+      <path class="ln" d="M302,100 H556" marker-end="url(#arr)"/><text class="sm" x="430" y="90" text-anchor="middle" data-copy="breaks.06">run the tests</text>
+      <g><rect class="box" x="560" y="30" width="310" height="140" rx="10"/><text class="b" x="576" y="56" data-copy="breaks.07">system test suite</text>
+        <text class="okt" x="715" y="112" text-anchor="middle" data-cls="off:1+" data-copy="breaks.08">all pass ✓</text>
+        <text class="sm" x="715" y="112" text-anchor="middle" data-cls="off:-0 2+" data-copy="breaks.09">running…</text>
+        <text class="okt" x="715" y="104" text-anchor="middle" data-cls="off:-1 3+" data-copy="breaks.10">its test fails ✓</text>
+        <text class="sm" x="715" y="124" text-anchor="middle" data-cls="off:-1 3+" data-copy="breaks.11">the bug is caught</text>
+        <text class="okt" x="715" y="112" text-anchor="middle" data-cls="off:-2" data-copy="breaks.12">15 of 15 caught ✓</text></g>
+      <g class="chip" data-cls="got:2+"><rect x="33" y="196" width="50" height="26" rx="5"/><text class="sm" x="58" y="213" text-anchor="middle">B01</text></g>
+      <g class="chip" data-cls="got:3+"><rect x="89" y="196" width="50" height="26" rx="5"/><text class="sm" x="114" y="213" text-anchor="middle">B02</text></g>
+      <g class="chip" data-cls="got:3+"><rect x="145" y="196" width="50" height="26" rx="5"/><text class="sm" x="170" y="213" text-anchor="middle">B03</text></g>
+      <g class="chip" data-cls="got:3+"><rect x="201" y="196" width="50" height="26" rx="5"/><text class="sm" x="226" y="213" text-anchor="middle">B04</text></g>
+      <g class="chip" data-cls="got:3+"><rect x="257" y="196" width="50" height="26" rx="5"/><text class="sm" x="282" y="213" text-anchor="middle">B05</text></g>
+      <g class="chip" data-cls="got:3+"><rect x="313" y="196" width="50" height="26" rx="5"/><text class="sm" x="338" y="213" text-anchor="middle">B06</text></g>
+      <g class="chip" data-cls="got:3+"><rect x="369" y="196" width="50" height="26" rx="5"/><text class="sm" x="394" y="213" text-anchor="middle">B07</text></g>
+      <g class="chip" data-cls="got:3+"><rect x="425" y="196" width="50" height="26" rx="5"/><text class="sm" x="450" y="213" text-anchor="middle">B08</text></g>
+      <g class="chip" data-cls="got:3+"><rect x="481" y="196" width="50" height="26" rx="5"/><text class="sm" x="506" y="213" text-anchor="middle">B09</text></g>
+      <g class="chip" data-cls="got:3+"><rect x="537" y="196" width="50" height="26" rx="5"/><text class="sm" x="562" y="213" text-anchor="middle">B10</text></g>
+      <g class="chip" data-cls="got:3+"><rect x="593" y="196" width="50" height="26" rx="5"/><text class="sm" x="618" y="213" text-anchor="middle">B11</text></g>
+      <g class="chip" data-cls="got:3+"><rect x="649" y="196" width="50" height="26" rx="5"/><text class="sm" x="674" y="213" text-anchor="middle">B12</text></g>
+      <g class="chip" data-cls="got:3+"><rect x="705" y="196" width="50" height="26" rx="5"/><text class="sm" x="730" y="213" text-anchor="middle">B13</text></g>
+      <g class="chip" data-cls="got:3+"><rect x="761" y="196" width="50" height="26" rx="5"/><text class="sm" x="786" y="213" text-anchor="middle">B14</text></g>
+      <g class="chip" data-cls="got:3+"><rect x="817" y="196" width="50" height="26" rx="5"/><text class="sm" x="842" y="213" text-anchor="middle">B15</text></g>
+      <text class="sm" x="450" y="250" text-anchor="middle" data-copy="breaks.13">the 15 planted bugs, one per run</text>
+    </svg></div>
+    <div class="actl"><button class="btn" data-a="prev" type="button">‹ Back</button><button class="btn solid" data-a="play" type="button">Play</button><button class="btn" data-a="next" type="button">Next ›</button><span class="count"></span></div>
+    <p class="cap" aria-live="polite"></p>
+    <details><summary data-copy="breaks.14">All steps as text</summary><ol class="caps">
+      <li data-copy="breaks.15">The suite passes on unchanged code. That alone doesn't show it can catch bugs.</li>
+      <li data-copy="breaks.16">Copy the app and plant one known bug.</li>
+      <li data-copy="breaks.17">The matching test has to fail with the expected message. If it passes, the runner counts the bug as missed.</li>
+      <li data-copy="breaks.18">15 of 15 planted bugs caught. Three (B13–B15) cover the steps tightened in review.</li>
+    </ol></details>
+  </div>
+</section>
+
+<!-- 5 -->
+<section id="race" data-title="A flaky voice test (#83)">
+  <div class="eyebrow"><span class="kind measured" data-copy="race.01">measured</span></div>
+  <h2 data-copy="race.02">Why the voice tests failed at random</h2>
+  <p class="lead" data-copy="race.03">Frontend checks failed on #75, #79 and #81, even on code unrelated to voice. Seven voice tests were racing the page's timer.</p>
+  <div class="anim" data-steps="4">
+    <div class="fig"><svg class="dg" viewBox="0 0 900 260" role="img" aria-label="Timeline: the page's notice at 1500 ms against the test's check at 1500 ms">
+      <line class="grid" x1="140" y1="30" x2="140" y2="222"/><line class="grid" x1="310" y1="30" x2="310" y2="222"/>
+      <line class="grid" x1="650" y1="30" x2="650" y2="222"/><line class="grid" x1="820" y1="30" x2="820" y2="222"/>
+      <line x1="480" y1="100" x2="480" y2="222" style="stroke:var(--muted);stroke-dasharray:4 4"/>
+      <text class="sm" x="140" y="244" text-anchor="middle">1000 ms</text><text class="sm" x="310" y="244" text-anchor="middle">1250</text>
+      <text class="sm" x="480" y="244" text-anchor="middle">1500</text><text class="sm" x="650" y="244" text-anchor="middle">1750</text><text class="sm" x="820" y="244" text-anchor="middle">2000 ms</text>
+      <text class="sm" x="10" y="64" data-copy="race.04">page</text><text class="sm" x="10" y="124" data-copy="race.05">old test</text><text class="sm" x="10" y="184" data-copy="race.06">fixed test</text>
+      <line class="grid" x1="140" y1="60" x2="820" y2="60"/><line class="grid" x1="140" y1="120" x2="820" y2="120"/><line class="grid" x1="140" y1="180" x2="820" y2="180"/>
+      <g data-cls="late:1+"><path d="M480,48 L492,60 L480,72 L468,60 z" style="fill:var(--accent)"/><text x="480" y="40" text-anchor="middle" style="font-size:12px" data-copy="race.07">notice shows</text></g>
+      <text class="sm warnt" x="530" y="64" data-cls="off:-0" data-copy="race.08">+50 ms</text>
+      <g><circle cx="480" cy="120" r="8" style="fill:var(--panel);stroke:var(--fg);stroke-width:2"/><text x="456" y="125" text-anchor="end" style="font-size:12px" data-copy="race.09">looks for it</text></g>
+      <text class="sm" x="530" y="125" data-cls="off:1+" data-copy="race.10">a tie</text>
+      <text class="badt" x="530" y="125" data-cls="off:-0" data-copy="race.11">✗ looked too early</text>
+      <g data-cls="off:-2;late:1+"><circle cx="480" cy="180" r="8" style="fill:var(--ok)"/><text class="okt" x="496" y="185" data-copy="race.12">✓ waits for the notice</text></g>
+    </svg></div>
+    <div class="actl"><button class="btn" data-a="prev" type="button">‹ Back</button><button class="btn solid" data-a="play" type="button">Play</button><button class="btn" data-a="next" type="button">Next ›</button><span class="count"></span></div>
+    <p class="cap" aria-live="polite"></p>
+    <details><summary data-copy="race.13">All steps as text</summary><ol class="caps">
+      <li data-copy="race.14">The page's fallback notice appears after 1500 ms. The old test waited 1500 ms before looking for it. A tie.</li>
+      <li data-copy="race.15">On a busy GitHub machine the notice can appear late, so the test looked too early. That's what failed on #75, #79 and #81.</li>
+      <li data-copy="race.16">It never failed on the Mac, so I added a 50 ms delay to the page's timer. dev failed 3 of 3 runs.</li>
+      <li data-copy="race.17">The fix waits for the notice itself. With the 50 ms delay still in, it passed 3 of 3. The delay was removed, #83 merged, and #79's frontend check passed.</li>
+    </ol></details>
+  </div>
+</section>
+
+<!-- 6 -->
+<section id="guardrail" data-title="#79">
+  <div class="eyebrow"><span class="kind measured" data-copy="guardrail.01">measured</span><span class="kind open" data-copy="guardrail.02">open</span></div>
+  <h2 data-copy="guardrail.03">#79 reviews the toy's reply</h2>
+  <p class="lead" data-copy="guardrail.04">#79 moves the guardrail from the student's message to the toy's reply. I ran the full suite locally and posted a comment review.</p>
+  <div class="anim" data-steps="3">
+    <div class="fig"><svg class="dg" viewBox="0 0 900 240" role="img" aria-label="Before: the student's message is checked. With #79: the toy's reply is reviewed">
+      <g data-cls="dim:1+">
+        <text class="sm" x="10" y="70" data-copy="guardrail.05">before</text>
+        <rect class="box" x="100" y="44" width="150" height="44" rx="8"/><text x="175" y="71" text-anchor="middle" data-copy="guardrail.06">student's message</text>
+        <g data-cls="hi:0"><rect class="box" x="290" y="44" width="150" height="44" rx="8"/><text x="365" y="71" text-anchor="middle" data-copy="guardrail.07">input check</text></g>
+        <rect class="box" x="480" y="44" width="150" height="44" rx="8"/><text x="555" y="71" text-anchor="middle" data-copy="guardrail.08">model writes reply</text>
+        <rect class="box" x="670" y="44" width="150" height="44" rx="8"/><text x="745" y="71" text-anchor="middle" data-copy="guardrail.09">reply shown</text>
+        <path class="ln" d="M250,66 H286" marker-end="url(#arr)"/><path class="ln" d="M440,66 H476" marker-end="url(#arr)"/><path class="ln" d="M630,66 H666" marker-end="url(#arr)"/>
+      </g>
+      <g data-cls="dim:0">
+        <text class="sm" x="10" y="160" data-copy="guardrail.10">with #79</text>
+        <rect class="box" x="100" y="134" width="150" height="44" rx="8"/><text x="175" y="161" text-anchor="middle" data-copy="guardrail.11">student's message</text>
+        <rect class="box" x="290" y="134" width="150" height="44" rx="8"/><text x="365" y="161" text-anchor="middle" data-copy="guardrail.12">model writes reply</text>
+        <g data-cls="hi:1+"><rect class="box" x="480" y="134" width="150" height="44" rx="8"/><text x="555" y="161" text-anchor="middle" data-copy="guardrail.13">output review</text></g>
+        <rect class="box" x="670" y="134" width="150" height="44" rx="8"/><text x="745" y="161" text-anchor="middle" data-copy="guardrail.14">reply shown</text>
+        <path class="ln" d="M250,156 H286" marker-end="url(#arr)"/><path class="ln" d="M440,156 H476" marker-end="url(#arr)"/><path class="ln" d="M630,156 H666" marker-end="url(#arr)"/>
+      </g>
+      <g data-cls="off:-1">
+        <path d="M175,180 C175,226 555,226 555,182" style="fill:none;stroke:var(--bad);stroke-width:1.6;stroke-dasharray:5 4"/>
+        <text class="sm badt" x="365" y="228" text-anchor="middle" data-copy="guardrail.15">✗ the review doesn't see the question</text>
+        <text class="sm warnt" x="555" y="124" text-anchor="middle" data-copy="guardrail.16">the reply waits; no streaming</text>
+      </g>
+    </svg></div>
+    <div class="actl"><button class="btn" data-a="prev" type="button">‹ Back</button><button class="btn solid" data-a="play" type="button">Play</button><button class="btn" data-a="next" type="button">Next ›</button><span class="count"></span></div>
+    <p class="cap" aria-live="polite"></p>
+    <details><summary data-copy="guardrail.17">All steps as text</summary><ol class="caps">
+      <li data-copy="guardrail.18">The input checks from #70 looked at the student's message before the model answered.</li>
+      <li data-copy="guardrail.19">#79 removes those checks and reviews the reply before the student sees it.</li>
+      <li data-copy="guardrail.20">For the team to decide. The review sees the reply without the student's question, the reply stops streaming while it's reviewed, and Langfuse tracing is off.</li>
+    </ol></details>
+  </div>
+  <div class="tiles">
+    <div><h4 data-copy="guardrail.21">Lint gate</h4><p class="big ok" data-copy="guardrail.22">pass</p><p data-copy="guardrail.23">Fresh clone in a Linux container</p></div>
+    <div><h4 data-copy="guardrail.24">Changed-line coverage</h4><p class="big ok" data-copy="guardrail.25">99%</p><p data-copy="guardrail.26">the gate asks for 85%</p></div>
+    <div><h4 data-copy="guardrail.27">System suite</h4><p class="big ok" data-copy="guardrail.28">63 passed</p><p data-copy="guardrail.29">2 skipped without a voice server, as on dev</p></div>
+  </div>
+  <p class="note" data-copy="guardrail.30">Before merging, add the reviewer model's setting to chat-service's settings and the deployment guide. The Echo kits (#80 and #81) conflict with a file #76 changed. It's a one-line fix. #81 contains all of #80. Their code wasn't reviewed while they were drafts.</p>
+</section>
+
+<!-- 7 -->
+<section id="issue82" data-title="The Answer Lab issue">
+  <div class="eyebrow"><span class="kind found" data-copy="issue82.01">read from the code</span></div>
+  <h2 data-copy="issue82.02">The issue: Answer Lab's traits don't show up in Chat</h2>
+  <p class="lead" data-copy="issue82.03">In Answer Lab, you set how a toy answers, including how transparent it is about its reasoning. A teammate found that Chat's replies don't match those settings. I found one cause in dev's code.</p>
+  <div class="anim" data-steps="4">
+    <div class="fig"><svg class="dg" viewBox="0 0 900 250" role="img" aria-label="A fixed 340-word reply split between the answer and the collapsed Reasoning section at each Transparency level">
+      <line x1="790" y1="28" x2="790" y2="198" style="stroke:var(--muted);stroke-dasharray:4 4"/><text class="sm" x="790" y="20" text-anchor="middle" data-copy="issue82.04">340 words, fixed</text>
+      <g><text x="10" y="58" data-copy="issue82.05">Low</text>
+        <rect class="fill-ac" x="110" y="36" width="620" height="36" rx="4"/><text class="on-ac" x="124" y="59" data-copy="issue82.06">answer · 310 words</text>
+        <rect class="fill-bg2" x="732" y="36" width="58" height="36" rx="4"/><text class="sm" x="761" y="59" text-anchor="middle">30</text></g>
+      <g data-cls="off:-0"><text x="10" y="118" data-copy="issue82.07">Medium</text>
+        <rect class="fill-ac" x="110" y="96" width="540" height="36" rx="4"/><text class="on-ac" x="124" y="119" data-copy="issue82.08">answer · 270 words</text>
+        <rect class="fill-bg2" x="652" y="96" width="138" height="36" rx="4"/><text class="sm" x="721" y="119" text-anchor="middle" data-copy="issue82.09">Reasoning · 70</text></g>
+      <g data-cls="off:-1"><text x="10" y="178" data-copy="issue82.10">High</text>
+        <rect class="fill-ac" x="110" y="156" width="440" height="36" rx="4"/><text class="on-ac" x="124" y="179" data-copy="issue82.11">answer · 220 words</text>
+        <rect class="fill-bg2" x="552" y="156" width="238" height="36" rx="4"/><text class="sm" x="671" y="179" text-anchor="middle" data-copy="issue82.12">Reasoning · 120, collapsed</text></g>
+      <g data-cls="off:-2"><path d="M550,206 V214 H730 V206" style="fill:none;stroke:var(--bad);stroke-width:1.6"/>
+        <text class="sm badt" x="640" y="234" text-anchor="middle" data-copy="issue82.13">90 fewer words the student sees</text></g>
+    </svg></div>
+    <div class="actl"><button class="btn" data-a="prev" type="button">‹ Back</button><button class="btn solid" data-a="play" type="button">Play</button><button class="btn" data-a="next" type="button">Next ›</button><span class="count"></span></div>
+    <p class="cap" aria-live="polite"></p>
+    <details><summary data-copy="issue82.14">All steps as text</summary><ol class="caps">
+      <li data-copy="issue82.15">Each reply gets 340 words to stay within the speech limit. At Low Transparency, Reasoning gets 30 words and the answer gets 310.</li>
+      <li data-copy="issue82.16">At Medium, Reasoning gets 70 words and the answer 270.</li>
+      <li data-copy="issue82.17">At High, Reasoning gets 120 words and the answer 220. Reasoning starts collapsed.</li>
+      <li data-copy="issue82.18">Increasing Transparency mostly shortens what the student sees. At High, that's 90 fewer words than at Low.</li>
+    </ol></details>
+  </div>
+  <ul class="plain">
+    <li data-copy="issue82.19"><b>Three "be concise" signals</b> push every level toward short answers.</li>
+    <li data-copy="issue82.20"><b>The drift rewrite</b> corrects replies that stray from the toy's personality. It asks for "confident" tutoring at every confidence setting.</li>
+    <li data-copy="issue82.21"><b>Failed trait fetch.</b> If fetching the trait settings fails, the prompt loses every trait line without any indication.</li>
+  </ul>
+</section>
+
+<!-- 8 -->
+<section id="fixes" data-title="Fixes for #82">
+  <div class="eyebrow"><span class="kind proposed" data-copy="fixes.01">proposed</span><span class="kind open" data-copy="fixes.02">open</span></div>
+  <h2 data-copy="fixes.03">Six proposed fixes for #82</h2>
+  <p class="lead" data-copy="fixes.04">These are small fixes to try in order, starting with a check. Nothing's been built or generated. #84 was opened for this issue, and I haven't read it yet.</p>
+  <ul class="qs">
+    <li><b class="id">0</b><span class="q" data-copy="fixes.05">Check if the model's hidden thinking uses up the reply's token cap.</span><span class="prop" data-copy="fixes.06">Check the chat-service log for why each reply stopped before changing anything.</span></li>
+    <li><b class="id">1</b><span class="q" data-copy="fixes.07">Count the Reasoning and answer words separately.</span><span class="prop" data-copy="fixes.08">Give Reasoning a small fixed share so the answer has the same room at Low, Medium and High.</span></li>
+    <li><b class="id">2</b><span class="q" data-copy="fixes.09">Set length by level, with a minimum.</span><span class="prop" data-copy="fixes.10">Ask for more of that room at higher levels. Set numbers after a baseline run.</span></li>
+    <li><b class="id">3</b><span class="q" data-copy="fixes.11">Use Answer Lab's examples in the prompt.</span><span class="prop" data-copy="fixes.12">Add a test that fails if the prompt's copy drifts from the frontend's.</span></li>
+    <li><b class="id">4</b><span class="q" data-copy="fixes.13">Drop "confident" from the drift rewrite.</span><span class="prop" data-copy="fixes.14">Let the confidence setting decide.</span></li>
+    <li><b class="id">5</b><span class="q" data-copy="fixes.15">Show when a trait fetch fails.</span><span class="prop" data-copy="fixes.16">Log and show the failure so missing traits don't look like a prompt problem.</span></li>
+  </ul>
+  <p class="note" data-copy="fixes.17">The Admin Dashboard can edit the trait rows. bot-service caches them and resets the cache on edits. Code defaults fill missing rows only. Five questions for the team (AL1–AL5) are in the journal.</p>
+</section>
+
+<!-- 9 -->
+<section id="hazel-path" data-title="Qwen on Hazel: the path">
+  <div class="eyebrow"><span class="kind proposed" data-copy="hazel-path.01">built, not yet run on Hazel</span></div>
+  <h2 data-copy="hazel-path.02">Running the toy's Qwen voice on Hazel</h2>
+  <p class="lead" data-copy="hazel-path.03">Qwen3-TTS needs an NVIDIA GPU. Following Yasitha's guide, we can run it as a GPU job on Hazel and connect it to ToyTalk over SSH. chat-service already supports this kind of server, so ToyTalk's code doesn't change.</p>
+  <div class="anim" data-steps="3">
+    <div class="fig"><svg class="dg" viewBox="0 0 900 290" role="img" aria-label="Browser and chat-service on the Mac, an SSH tunnel through Hazel's login node to a GPU node running Qwen3-TTS">
+      <g data-cls="off:-1">
+        <circle r="6" style="fill:var(--accent)"><animateMotion dur="2.4s" repeatCount="indefinite" path="M304,136 H806"/></circle>
+        <circle r="6" style="fill:var(--mark)"><animateMotion dur="2.4s" begin="1.2s" repeatCount="indefinite" path="M806,146 H304"/></circle>
+        <circle cx="30" cy="268" r="6" style="fill:var(--accent)"/><text class="sm" x="44" y="272" data-copy="hazel-path.04">send a sentence to Hazel</text>
+        <circle cx="350" cy="268" r="6" style="fill:var(--mark)"/><text class="sm" x="364" y="272" data-copy="hazel-path.05">get its audio back</text>
+      </g>
+      <g data-cls="hi:0;dim:1"><rect class="frame" x="10" y="40" width="460" height="196" rx="14"/><text class="sm" x="24" y="62" data-copy="hazel-path.06">the machine running ToyTalk (dev)</text>
+        <rect class="box" x="24" y="108" width="110" height="64" rx="8"/><text x="79" y="136" text-anchor="middle" data-copy="hazel-path.07">browser</text><text class="sm" x="79" y="154" text-anchor="middle" data-copy="hazel-path.08">:3000</text>
+        <rect class="box" x="164" y="108" width="140" height="64" rx="8"/><text x="234" y="136" text-anchor="middle" data-copy="hazel-path.09">chat-service</text><text class="sm" x="234" y="154" text-anchor="middle" data-copy="hazel-path.10">in Docker</text>
+        <rect class="box" x="334" y="108" width="120" height="64" rx="8"/><text x="394" y="136" text-anchor="middle" data-copy="hazel-path.11">port 8100</text><text class="sm" x="394" y="154" text-anchor="middle" data-copy="hazel-path.12">tunnel's end</text>
+        <path class="ln" d="M134,140 H160" marker-end="url(#arr)"/><path class="ln" d="M304,140 H330" marker-end="url(#arr)"/></g>
+      <g data-cls="hi:1;dim:0"><rect class="frame" x="530" y="40" width="360" height="196" rx="14"/><text class="sm" x="544" y="62" data-copy="hazel-path.13">Hazel, NC State's cluster</text>
+        <rect class="box" x="546" y="108" width="140" height="64" rx="8"/><text x="616" y="136" text-anchor="middle" data-copy="hazel-path.14">login node</text><text class="sm" x="616" y="154" text-anchor="middle" data-copy="hazel-path.15">password + Duo</text>
+        <rect class="box" x="736" y="100" width="140" height="80" rx="8"/><text x="806" y="128" text-anchor="middle" data-copy="hazel-path.16">GPU node</text><text class="sm" x="806" y="146" text-anchor="middle" data-copy="hazel-path.17">vllm-omni</text><text class="sm" x="806" y="162" text-anchor="middle" data-copy="hazel-path.18">Qwen3-TTS</text>
+        <path class="ln" d="M686,140 H732" marker-end="url(#arr)"/>
+        <text class="sm" x="710" y="214" text-anchor="middle" data-copy="hazel-path.19">a Slurm GPU job · 2 hours at most</text></g>
+      <g data-cls="dim:-1"><line class="tunnel hi" x1="454" y1="140" x2="546" y2="140"/><text class="sm" x="500" y="30" text-anchor="middle" data-copy="hazel-path.20">SSH tunnel</text>
+        <text class="sm" x="240" y="214" text-anchor="middle" data-copy="hazel-path.21">one Duo login, held open for 10 hours</text></g>
+    </svg></div>
+    <div class="actl"><button class="btn" data-a="prev" type="button">‹ Back</button><button class="btn solid" data-a="play" type="button">Play</button><button class="btn" data-a="next" type="button">Next ›</button><span class="count"></span></div>
+    <p class="cap" aria-live="polite"></p>
+    <details><summary data-copy="hazel-path.22">All steps as text</summary><ol class="caps">
+      <li data-copy="hazel-path.23">ToyTalk still runs on one computer, including the browser and chat-service in Docker. chat-service requests speech on port 8100.</li>
+      <li data-copy="hazel-path.24">The voice server runs on a GPU node behind Hazel's login node, as a Slurm job lasting at most 2 hours.</li>
+      <li data-copy="hazel-path.25">SSH connects port 8100 to the GPU node. Each sentence goes to Hazel and its audio comes back. One password-and-Duo login keeps the tunnel open for 10 hours.</li>
+    </ol></details>
+  </div>
+</section>
+
+<!-- 10 -->
+<section id="hazel-cmds" data-title="Qwen on Hazel: one script">
+  <div class="eyebrow"><span class="kind measured" data-copy="hazel-cmds.01">offline test</span></div>
+  <h2 data-copy="hazel-cmds.02">With <code>hazel.sh</code>, you log in and the agent runs the rest</h2>
+  <p class="lead" data-copy="hazel-cmds.03">You log in with your password and Duo. An agent can run every later step using that connection.</p>
+  <div class="anim" data-steps="8">
+    <div class="fig"><svg class="dg" viewBox="0 0 900 190" role="img" aria-label="hazel.sh commands in order: login, check, setup, start, tunnel, app, verify, down">
+      <path d="M348,58 V50 H768 V58" style="fill:none;stroke:var(--muted);stroke-width:1.4"/><text class="sm" x="558" y="42" text-anchor="middle" data-copy="hazel-cmds.04">up = start, tunnel, app, verify</text>
+      <g data-cls="hi:0;done:1+"><rect class="box" x="24" y="70" width="96" height="50" rx="8"/><text x="72" y="100" text-anchor="middle" style="font-family:var(--mono)" data-copy="hazel-cmds.05">login</text><text class="sm warnt" x="72" y="142" text-anchor="middle" data-copy="hazel-cmds.06">you · Duo</text></g>
+      <g data-cls="hi:1;done:2+"><rect class="box" x="132" y="70" width="96" height="50" rx="8"/><text x="180" y="100" text-anchor="middle" style="font-family:var(--mono)" data-copy="hazel-cmds.07">check</text><text class="sm" x="180" y="142" text-anchor="middle" data-copy="hazel-cmds.08">agent</text></g>
+      <g data-cls="hi:2;done:3+"><rect class="box" x="240" y="70" width="96" height="50" rx="8"/><text x="288" y="100" text-anchor="middle" style="font-family:var(--mono)" data-copy="hazel-cmds.09">setup</text><text class="sm" x="288" y="142" text-anchor="middle" data-copy="hazel-cmds.10">agent · once</text></g>
+      <g data-cls="hi:3;done:4+"><rect class="box" x="348" y="70" width="96" height="50" rx="8"/><text x="396" y="100" text-anchor="middle" style="font-family:var(--mono)" data-copy="hazel-cmds.11">start</text><text class="sm" x="396" y="142" text-anchor="middle" data-copy="hazel-cmds.12">agent</text></g>
+      <g data-cls="hi:4;done:5+"><rect class="box" x="456" y="70" width="96" height="50" rx="8"/><text x="504" y="100" text-anchor="middle" style="font-family:var(--mono)" data-copy="hazel-cmds.13">tunnel</text><text class="sm" x="504" y="142" text-anchor="middle" data-copy="hazel-cmds.14">agent</text></g>
+      <g data-cls="hi:5;done:6+"><rect class="box" x="564" y="70" width="96" height="50" rx="8"/><text x="612" y="100" text-anchor="middle" style="font-family:var(--mono)" data-copy="hazel-cmds.15">app</text><text class="sm" x="612" y="142" text-anchor="middle" data-copy="hazel-cmds.16">agent</text></g>
+      <g data-cls="hi:6;done:7+"><rect class="box" x="672" y="70" width="96" height="50" rx="8"/><text x="720" y="100" text-anchor="middle" style="font-family:var(--mono)" data-copy="hazel-cmds.17">verify</text><text class="sm" x="720" y="142" text-anchor="middle" data-copy="hazel-cmds.18">agent</text></g>
+      <g data-cls="hi:7"><rect class="box" x="780" y="70" width="96" height="50" rx="8"/><text x="828" y="100" text-anchor="middle" style="font-family:var(--mono)" data-copy="hazel-cmds.19">down</text><text class="sm" x="828" y="142" text-anchor="middle" data-copy="hazel-cmds.20">agent</text></g>
+      <path class="ln" d="M120,95 H128" marker-end="url(#arr)"/><path class="ln" d="M228,95 H236" marker-end="url(#arr)"/><path class="ln" d="M336,95 H344" marker-end="url(#arr)"/>
+      <path class="ln" d="M444,95 H452" marker-end="url(#arr)"/><path class="ln" d="M552,95 H560" marker-end="url(#arr)"/><path class="ln" d="M660,95 H668" marker-end="url(#arr)"/><path class="ln" d="M768,95 H776" marker-end="url(#arr)"/>
+      <text class="sm" x="450" y="176" text-anchor="middle" data-copy="hazel-cmds.21">green outline = step done</text>
+    </svg></div>
+    <div class="actl"><button class="btn" data-a="prev" type="button">‹ Back</button><button class="btn solid" data-a="play" type="button">Play</button><button class="btn" data-a="next" type="button">Next ›</button><span class="count"></span></div>
+    <p class="cap" aria-live="polite"></p>
+    <details><summary data-copy="hazel-cmds.22">All steps as text</summary><ol class="caps">
+      <li data-copy="hazel-cmds.23"><b>login.</b> Use your own terminal, password and Duo. A status line shows progress after the password. The connection stays open for 10 hours.</li>
+      <li data-copy="hazel-cmds.24"><b>check.</b> Read-only checks for groups, the project's Slurm GPU account, write access to the project folder, software modules and free GPUs.</li>
+      <li data-copy="hazel-cmds.25"><b>setup.</b> Once per project, create the folder and Conda environment with vLLM 0.34.0 and vllm-omni 0.34.0, then download the model.</li>
+      <li data-copy="hazel-cmds.26"><b>start.</b> Submit the GPU job and wait for a node. The job stops if the GPU is older than Ampere.</li>
+      <li data-copy="hazel-cmds.27"><b>tunnel.</b> Open the tunnel and wait for the voice server to answer its health check.</li>
+      <li data-copy="hazel-cmds.28"><b>app.</b> Back up chat-service's settings, point it at the tunnel, restart it and run its speech checks.</li>
+      <li data-copy="hazel-cmds.29"><b>verify.</b> Request one spoken reply from the app and check for at least 3 seconds of audio.</li>
+      <li data-copy="hazel-cmds.30"><b>down.</b> Close the tunnel and cancel the job. <code>app-off</code> restores the browser's voice.</li>
+    </ol></details>
+  </div>
+  <div class="tiles">
+    <div><h4 data-copy="hazel-cmds.31">Offline test</h4><p class="big ok" data-copy="hazel-cmds.32">36 of 36</p><p data-copy="hazel-cmds.33">Fake ssh and fake Slurm run the real job script.</p></div>
+    <div><h4 data-copy="hazel-cmds.34">Planted bugs caught</h4><p class="big ok" data-copy="hazel-cmds.35">5 of 5</p><p data-copy="hazel-cmds.36">The offline test catches planted bugs.</p></div>
+    <div><h4 data-copy="hazel-cmds.37">app + verify, real local run</h4><p class="big ok" data-copy="hazel-cmds.38">8.9 s</p><p data-copy="hazel-cmds.39">of spoken reply through the local app, using a Mac Qwen server in place of Hazel. The app was restored afterward.</p></div>
+  </div>
+</section>
+
+<!-- 11 -->
+<section id="login" data-title="Why the first login failed">
+  <div class="eyebrow"><span class="kind measured" data-copy="login.01">measured</span></div>
+  <h2 data-copy="login.02">Why logging into Hazel failed</h2>
+  <p class="lead" data-copy="login.03">The first login went silent after asking for the password. I found a network problem and then an account problem.</p>
+  <div class="anim" data-steps="4">
+    <div class="fig"><svg class="dg" viewBox="0 0 900 240" role="img" aria-label="Packets through the NCSU VPN: small ones pass, the large handshake packets are lost; without the VPN they pass">
+      <g><rect class="box" x="20" y="80" width="120" height="80" rx="10"/><text x="80" y="125" text-anchor="middle" data-copy="login.04">this Mac</text></g>
+      <g data-cls="hi:3"><rect class="box" x="760" y="80" width="120" height="80" rx="10"/><text x="820" y="118" text-anchor="middle" data-copy="login.05">Hazel</text><text class="sm" x="820" y="136" text-anchor="middle" data-copy="login.06">login node</text></g>
+      <g data-cls="dim:2+"><rect class="tun" x="150" y="95" width="600" height="50" rx="25"/></g>
+      <text class="sm" x="450" y="80" text-anchor="middle" data-cls="off:2+" data-copy="login.07">NCSU VPN: packets over about 570 bytes are lost</text>
+      <text class="sm" x="450" y="80" text-anchor="middle" data-cls="off:-1" data-copy="login.08">VPN off</text>
+      <g class="pkt-s" data-cls="off:1+"><rect x="150" y="112" width="24" height="16" rx="3" style="fill:var(--accent)"/></g>
+      <g class="pkt-b" data-cls="off:0 3"><rect x="150" y="105" width="90" height="30" rx="4" style="fill:var(--mark)"/><text x="195" y="125" text-anchor="middle" style="fill:var(--bg);font-size:11px;font-weight:600" data-copy="login.09">handshake</text></g>
+      <text class="badt" x="450" y="190" text-anchor="middle" data-cls="off:0 2+" data-copy="login.10">✗ lost: the login waits forever</text>
+      <text class="okt" x="450" y="190" text-anchor="middle" data-cls="off:-1 3" data-copy="login.11">✓ handshake done; password and Duo succeed</text>
+      <g data-cls="off:-2"><text class="badt" x="820" y="186" text-anchor="middle" data-copy="login.12">refused:</text><text class="badt" x="820" y="204" text-anchor="middle" data-copy="login.13">no home directory</text></g>
+    </svg></div>
+    <div class="actl"><button class="btn" data-a="prev" type="button">‹ Back</button><button class="btn solid" data-a="play" type="button">Play</button><button class="btn" data-a="next" type="button">Next ›</button><span class="count"></span></div>
+    <p class="cap" aria-live="polite"></p>
+    <details><summary data-copy="login.14">All steps as text</summary><ol class="caps">
+      <li data-copy="login.15">On the NCSU VPN, small packets reached Hazel. The connection opened and Hazel's banner came back.</li>
+      <li data-copy="login.16">The VPN lost every SSH handshake packet over about 570 bytes, so login hung without a message. I measured this with increasingly large pings, without logging in.</li>
+      <li data-copy="login.17">With the VPN off, the full-size packets arrived and the handshake finished. Hazel worked without the VPN.</li>
+      <li data-copy="login.18">Password and Duo succeeded, but Hazel refused the login because there's no home directory. That points to no Hazel account yet (step 0).</li>
+    </ol></details>
+  </div>
+  <p class="note" data-copy="login.19">The script now shows progress after the password, stops after one refused password and names the VPN and account causes when it fails. <code>openconnect --no-dtls</code> is another possible fix, still untested.</p>
+</section>
+
+<!-- 12 -->
+<section id="step0" data-title="Step 0: a Hazel account">
+  <div class="eyebrow"><span class="kind open" data-copy="step0.01">needs the project owner</span></div>
+  <h2 data-copy="step0.02">Step 0: add my Unity ID to the Hazel project</h2>
+  <p class="lead" data-copy="step0.03">Hazel access comes through a faculty project. The project owner adds your Unity ID, which creates your home directory and lets your jobs charge the project's GPU account. The scripts use tmbarnes.</p>
+  <div class="split">
+    <div>
+      <h3 data-copy="step0.04">My Unity ID (<code>sagilson</code>)</h3>
+      <ol class="steps">
+        <li data-copy="step0.05">Sign in at <a href="https://oitrsvprd.oit.ncsu.edu">oitrsvprd.oit.ncsu.edu</a>.</li>
+        <li data-copy="step0.06">Open <b>Manage Project</b> for tmbarnes.</li>
+        <li data-copy="step0.07">Click the pencil, then <b>add Unity ID</b> and enter <code>sagilson</code>.</li>
+      </ol>
+      <p class="note" data-copy="step0.08">HPC's <a href="https://hpc.ncsu.edu/Accounts/add.php">hpc.ncsu.edu/Accounts/add.php</a> explains how to add users. Open OnDemand at <a href="https://servood.hpc.ncsu.edu">servood.hpc.ncsu.edu</a> shows whether the home directory exists.</p>
+    </div>
+    <div>
+      <h3 data-copy="step0.09">Why the old guide skipped this step</h3>
+      <p data-copy="step0.10">The person who wrote the old Hazel guide already had access. The guide also describes LSF, the old scheduler. Hazel now uses Slurm, and each job names the project's GPU account. The guide now opens with a note that it's out of date.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 13 -->
+<section id="agents" data-title="Written for agents">
+  <div class="eyebrow"><span class="kind found" data-copy="agents.01">committed, not pushed</span></div>
+  <h2 data-copy="agents.02">How coding agents find and run the scripts</h2>
+  <p class="lead" data-copy="agents.03">Some of the team work mainly through AI coding agents. The commit adds a guide for them and links to it from the files they read first.</p>
+  <div class="tbl-wrap"><table>
+    <thead><tr><th data-copy="agents.04">File</th><th data-copy="agents.05">What it's for</th></tr></thead>
+    <tbody>
+      <tr><td class="n">scripts/hazel/hazel.sh</td><td data-copy="agents.06">the script from the previous slides, runnable from any copy of the repository</td></tr>
+      <tr><td class="n">scripts/hazel/README.md</td><td data-copy="agents.07">step 0, commands, settings, the VPN problem and troubleshooting</td></tr>
+      <tr><td class="n">docs/running-toytalk-with-an-agent.md</td><td data-copy="agents.08">starts ToyTalk locally, checks each step, names the human-only steps and sets rules. Never print secrets. Ask before deleting data or spending money. Don't commit unless asked.</td></tr>
+      <tr><td class="n">CLAUDE.md, AGENTS.md, README.md</td><td data-copy="agents.09">link to the guide from each file so agents find it first</td></tr>
+      <tr><td class="n">docs/vllm-hazel-hpc.md</td><td data-copy="agents.10">marks the old guide as out of date and notes Slurm and faculty project access</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note" data-copy="agents.11">The guide describes fresh-dev problems as "if you see this, do that" because some may be fixed by now. It adds no Python or TypeScript, so only formatting is checked. All 27 files pass.</p>
+</section>
+
+<!-- 14 -->
+<section id="next" data-title="What's next">
+  <div class="eyebrow"><span class="kind open" data-copy="next.01">open</span></div>
+  <h2 data-copy="next.02">What needs to happen next</h2>
+  <ul class="qs">
+    <li><b class="id">1</b>Add <code>sagilson</code> to the tmbarnes project on Hazel.<span class="prop" data-copy="next.03"><b>Needs:</b> the project owner. The first real Hazel run depends on this.</span></li>
+    <li><b class="id">2</b><span class="q" data-copy="next.04">Run on Hazel for the first time.</span><span class="prop" data-copy="next.05">login, check, setup, up. Confirm one planted failure stops the run, then start from cold again and record the times.</span></li>
+    <li><b class="id">3</b><span class="q" data-copy="next.06">Push the Hazel branch and open its PR.</span><span class="prop" data-copy="next.07">Once merged into dev, the team's agents can find the guide.</span></li>
+    <li><b class="id">4</b><span class="q" data-copy="next.08">#77, dev into main.</span><span class="prop" data-copy="next.09">Still open, waiting on #79–#81.</span></li>
+    <li><b class="id">5</b><span class="q" data-copy="next.10">Review #84.</span><span class="prop" data-copy="next.11"><b>Proposed:</b> compare it with the six fixes and test the same questions before and after. That would give us the baseline #82 needs.</span></li>
+  </ul>
+</section>
+
+</main>
+
+<nav class="pnav" aria-label="Slides">
+  <button class="btn" id="nav-prev" type="button">‹ Back</button>
+  <span class="count" id="nav-count"></span>
+  <select id="nav-pick" aria-label="Go to slide"></select>
+  <button class="btn solid" id="nav-next" type="button">Next ›</button>
+</nav>
+
+<script>
+(function () {
+  /* Step-through diagrams. data-cls="name:steps;…" toggles a class by step.
+     Steps: "2" one step, "2+" from 2 on, "-2" up to 2; several separated by spaces. */
+  function inSteps(spec, k) {
+    return spec.trim().split(/\s+/).some(t => {
+      if (t.endsWith("+")) return k >= +t.slice(0, -1);
+      if (t.startsWith("-")) return k <= +t.slice(1);
+      return k === +t;
+    });
+  }
+  const anims = [...document.querySelectorAll(".anim")].map(a => {
+    const n = +a.dataset.steps, caps = [...a.querySelectorAll(".caps li")];
+    const els = [...a.querySelectorAll("[data-cls]")].map(e => ({ e, rules: e.dataset.cls.split(";").map(r => r.split(":")) }));
+    const prev = a.querySelector('[data-a="prev"]'), next = a.querySelector('[data-a="next"]'), play = a.querySelector('[data-a="play"]');
+    let k = 0, timer = null;
+    function set(j) {
+      k = Math.max(0, Math.min(n - 1, j)); a.dataset.step = k;
+      for (const { e, rules } of els) for (const [cls, spec] of rules) e.classList.toggle(cls, inSteps(spec, k));
+      caps.forEach((li, i) => li.classList.toggle("now", i === k));
+      a.querySelector(".cap").innerHTML = caps[k].innerHTML;
+      a.querySelector(".count").textContent = "step " + (k + 1) + " of " + n;
+      prev.disabled = k === 0; next.disabled = k === n - 1;
+    }
+    function halt() { clearInterval(timer); timer = null; play.textContent = "Play"; }
+    function run() {
+      if (timer) return halt();
+      if (k === n - 1) set(0);
+      play.textContent = "Pause";
+      timer = setInterval(() => { if (k >= n - 1) halt(); else set(k + 1); }, 3200);
+    }
+    prev.addEventListener("click", () => { halt(); set(k - 1); });
+    next.addEventListener("click", () => { halt(); set(k + 1); });
+    play.addEventListener("click", run);
+    set(0);
+    return { a, reset: () => { halt(); set(0); } };
+  });
+
+  /* The Hazel slide's moving dots are SVG animations; hold them still for reduced motion. */
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) document.querySelectorAll(".dg").forEach(s => s.pauseAnimations && s.pauseAnimations());
+
+  /* Slides, as in the voice deck. */
+  const slides = [...document.querySelectorAll("#deck > section")];
+  const pickNav = document.getElementById("nav-pick");
+  slides.forEach((s, k) => { const o = document.createElement("option"); o.value = s.id; o.textContent = (k + 1) + ". " + s.dataset.title; pickNav.appendChild(o); });
+  let cur = -1;
+  function show(k, push) {
+    const nextK = Math.max(0, Math.min(slides.length - 1, k));
+    if (nextK !== cur) anims.forEach(x => x.reset());
+    cur = nextK;
+    slides.forEach((s, j) => s.classList.toggle("cur", j === cur));
+    document.getElementById("nav-count").textContent = (cur + 1) + " / " + slides.length;
+    pickNav.value = slides[cur].id;
+    if (push !== false && location.hash !== "#" + slides[cur].id) { try { history.replaceState(null, "", "#" + slides[cur].id); } catch (e) { location.hash = slides[cur].id; } }
+    window.scrollTo(0, 0);
+  }
+  function fromHash() { const k = slides.findIndex(s => "#" + s.id === location.hash); show(k < 0 ? 0 : k, false); }
+  document.getElementById("nav-prev").addEventListener("click", () => show(cur - 1));
+  document.getElementById("nav-next").addEventListener("click", () => show(cur + 1));
+  pickNav.addEventListener("change", () => show(slides.findIndex(s => s.id === pickNav.value)));
+  document.addEventListener("keydown", e => {
+    if (e.target.closest("select, input, textarea")) return;
+    if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); show(cur + 1); }
+    if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); show(cur - 1); }
+  });
+  addEventListener("hashchange", fromHash);
+  fromHash();
+})();
+</script>
+
+</body>
+</html>
